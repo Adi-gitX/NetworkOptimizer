@@ -1,0 +1,7 @@
+{
+  "BuiltInDnsClientEnabled": false,
+  "DnsOverHttpsMode": "off",
+  "DnsOverHttpsTemplates": "",
+  "QuicAllowed": true,
+  "NetworkPredictionOptions": 2
+}
