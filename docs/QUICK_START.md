@@ -1,14 +1,6 @@
 # ⚡ Quick Start Guide
 
-Get NetworkOptimizer running in under 5 minutes.
-
----
-
-## Prerequisites
-
-1. **macOS Sonoma 14.x or later**
-2. **Cloudflare WARP installed**: [Download](https://1.1.1.1/)
-3. **Admin/sudo access**
+Get optimized in 2 minutes!
 
 ---
 
@@ -17,52 +9,49 @@ Get NetworkOptimizer running in under 5 minutes.
 ```bash
 git clone https://github.com/Adi-gitX/NetworkOptimizer.git
 cd NetworkOptimizer
-chmod +x scripts/*.sh
+chmod +x scripts/*.sh scripts/netopt
 ```
 
----
-
-## Step 2: One-Command Optimization
+## Step 2: Install CLI (Recommended)
 
 ```bash
-./scripts/full-optimize.sh
+sudo cp scripts/netopt /usr/local/bin/netopt
 ```
 
-This applies:
-- ✅ TCP buffer optimizations
-- ✅ DNS configuration
-- ✅ WARP optimal settings
-- ✅ Chrome DNS bypass
-
----
-
-## Step 3: Verify
+## Step 3: Optimize!
 
 ```bash
-./scripts/health-check.sh
+netopt start
 ```
 
----
-
-## What's Next?
-
-- Read the [Advanced Guide](../ADVANCED_NETWORK_OPTIMIZATION.md) for deep customization
-- Check [Troubleshooting](TROUBLESHOOTING.md) if you encounter issues
-- Run `./scripts/speed-test.sh` to benchmark your connection
+**That's it!** ✅
 
 ---
 
-## Quick Commands Reference
+## Quick Commands
 
-| Task | Command |
-|------|---------|
-| Full optimization | `./scripts/full-optimize.sh` |
-| Reset network | `./scripts/network-reset.sh` |
-| Speed test | `./scripts/speed-test.sh` |
-| Health check | `./scripts/health-check.sh` |
-| DNS setup | `./scripts/dns-setup.sh` |
-| WARP config | `./scripts/warp-config.sh` |
+| What you want | Command |
+|---------------|---------|
+| Start everything | `netopt start` |
+| Check status | `netopt status` |
+| Speed test | `netopt speed` |
+| Stop everything | `netopt stop` |
+| Help | `netopt help` |
 
 ---
 
-**You're all set! 🎉**
+## What got applied?
+
+- ✓ TCP buffers: 4MB (faster downloads)
+- ✓ Delayed ACK: Off (lower latency)
+- ✓ DNS: Cloudflare 1.1.1.1 (fastest)
+- ✓ VPN: WARP with HTTP/3 (if installed)
+- ✓ Firewall: Stealth mode
+
+---
+
+## Need More?
+
+- Full docs: [README.md](../README.md)
+- Troubleshooting: [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+- Security: [SECURITY.md](SECURITY.md)
