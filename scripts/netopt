@@ -1,0 +1,381 @@
+#!/bin/bash
+# ============================================
+#  🚀 NETOPT - Advanced Network Optimizer CLI
+#  Version: 2.0.0
+# ============================================
+
+VERSION="2.0.0"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+# Icons
+CHECK="✓"
+CROSS="✗"
+ARROW="→"
+
+print_banner() {
+    echo -e "${CYAN}"
+    echo "╔══════════════════════════════════════════════════════════╗"
+    echo "║     🚀 NETOPT - Advanced Network Optimizer v${VERSION}       ║"
+    echo "╚══════════════════════════════════════════════════════════╝"
+    echo -e "${NC}"
+}
+
+print_help() {
+    print_banner
+    echo -e "${BOLD}USAGE:${NC}"
+    echo "    netopt <command> [options]"
+    echo ""
+    echo -e "${BOLD}COMMANDS:${NC}"
+    echo -e "    ${GREEN}start${NC}      Start all optimizations (VPN + TCP + DNS)"
+    echo -e "    ${GREEN}stop${NC}       Stop VPN and reset to defaults"
+    echo -e "    ${GREEN}status${NC}     Show current network status"
+    echo -e "    ${GREEN}speed${NC}      Run speed and latency tests"
+    echo -e "    ${GREEN}vpn${NC}        VPN control (on/off/status)"
+    echo -e "    ${GREEN}dns${NC}        DNS control (cloudflare/google/auto)"
+    echo -e "    ${GREEN}tcp${NC}        TCP optimization (apply/reset)"
+    echo -e "    ${GREEN}firewall${NC}   Firewall control (on/off/stealth)"
+    echo -e "    ${GREEN}reset${NC}      Reset everything to defaults"
+    echo -e "    ${GREEN}install${NC}    Install netopt globally"
+    echo -e "    ${GREEN}help${NC}       Show this help message"
+    echo ""
+    echo -e "${BOLD}EXAMPLES:${NC}"
+    echo "    netopt start          # Start full optimization"
+    echo "    netopt vpn on         # Connect VPN"
+    echo "    netopt dns cloudflare # Set DNS to 1.1.1.1"
+    echo "    netopt speed          # Run speed test"
+    echo ""
+}
+
+# === STATUS FUNCTIONS ===
+show_status() {
+    print_banner
+    echo -e "${BOLD}📊 Network Status${NC}"
+    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    
+    # VPN Status
+    echo -e "\n${BLUE}🔒 VPN Status:${NC}"
+    warp_status=$(warp-cli status 2>/dev/null | head -1)
+    if [[ "$warp_status" == *"Connected"* ]]; then
+        echo -e "   ${GREEN}${CHECK} WARP: Connected${NC}"
+        warp-cli tunnel stats 2>/dev/null | grep -E "(Protocol|latency|loss)" | sed 's/^/   /'
+    else
+        echo -e "   ${RED}${CROSS} WARP: Disconnected${NC}"
+    fi
+    
+    # DNS Status
+    echo -e "\n${BLUE}🌐 DNS Servers:${NC}"
+    dns=$(networksetup -getdnsservers Wi-Fi 2>/dev/null)
+    if [[ "$dns" == *"1.1.1.1"* ]]; then
+        echo -e "   ${GREEN}${CHECK} Cloudflare DNS (1.1.1.1)${NC}"
+    elif [[ "$dns" == *"8.8.8.8"* ]]; then
+        echo -e "   ${YELLOW}${ARROW} Google DNS (8.8.8.8)${NC}"
+    else
+        echo -e "   ${YELLOW}${ARROW} Auto/Custom: $dns${NC}"
+    fi
+    
+    # TCP Status
+    echo -e "\n${BLUE}⚡ TCP Optimization:${NC}"
+    sendspace=$(sysctl -n net.inet.tcp.sendspace 2>/dev/null)
+    delayed_ack=$(sysctl -n net.inet.tcp.delayed_ack 2>/dev/null)
+    if [[ "$sendspace" -ge 4194304 ]] && [[ "$delayed_ack" -eq 0 ]]; then
+        echo -e "   ${GREEN}${CHECK} TCP Buffers: Optimized (4MB)${NC}"
+        echo -e "   ${GREEN}${CHECK} Delayed ACK: Disabled (low latency)${NC}"
+    else
+        echo -e "   ${YELLOW}${ARROW} TCP: Default settings${NC}"
+    fi
+    
+    # Firewall Status
+    echo -e "\n${BLUE}🛡️ Firewall:${NC}"
+    fw_state=$(/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null)
+    stealth=$(/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode 2>/dev/null)
+    if [[ "$fw_state" == *"enabled"* ]]; then
+        echo -e "   ${GREEN}${CHECK} Firewall: Enabled${NC}"
+        if [[ "$stealth" == *"on"* ]]; then
+            echo -e "   ${GREEN}${CHECK} Stealth Mode: On${NC}"
+        fi
+    else
+        echo -e "   ${RED}${CROSS} Firewall: Disabled${NC}"
+    fi
+    
+    echo ""
+}
+
+# === START OPTIMIZATION ===
+start_optimization() {
+    print_banner
+    echo -e "${BOLD}⚡ Starting Full Network Optimization...${NC}\n"
+    
+    # TCP Optimization
+    echo -e "${BLUE}[1/4] Applying TCP Optimization...${NC}"
+    sudo sysctl -w net.inet.tcp.sendspace=4194304 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.recvspace=4194304 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.autorcvbufmax=16777216 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.autosndbufmax=16777216 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.delayed_ack=0 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.mssdflt=1460 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.always_keepalive=1 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.blackhole=2 >/dev/null 2>&1
+    sudo sysctl -w net.inet.udp.blackhole=1 >/dev/null 2>&1
+    sudo sysctl -w net.inet.udp.recvspace=4194304 >/dev/null 2>&1
+    sudo sysctl -w net.inet.udp.maxdgram=65535 >/dev/null 2>&1
+    echo -e "   ${GREEN}${CHECK} TCP buffers set to 4MB, delayed ACK disabled${NC}"
+    
+    # DNS Setup
+    echo -e "${BLUE}[2/4] Setting Cloudflare DNS...${NC}"
+    sudo networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 >/dev/null 2>&1
+    sudo dscacheutil -flushcache 2>/dev/null
+    sudo killall -HUP mDNSResponder 2>/dev/null
+    echo -e "   ${GREEN}${CHECK} DNS set to 1.1.1.1 (Cloudflare)${NC}"
+    
+    # VPN
+    echo -e "${BLUE}[3/4] Connecting WARP VPN...${NC}"
+    warp-cli disconnect >/dev/null 2>&1
+    warp-cli mode tunnel_only >/dev/null 2>&1
+    warp-cli tunnel protocol set MASQUE >/dev/null 2>&1
+    warp-cli tunnel masque-options set h3-only >/dev/null 2>&1
+    warp-cli connect >/dev/null 2>&1
+    sleep 5
+    status=$(warp-cli status 2>/dev/null | head -1)
+    if [[ "$status" == *"Connected"* ]]; then
+        echo -e "   ${GREEN}${CHECK} WARP connected (MASQUE/HTTP3)${NC}"
+    else
+        echo -e "   ${YELLOW}${ARROW} WARP connecting...${NC}"
+    fi
+    
+    # Firewall
+    echo -e "${BLUE}[4/4] Enabling Stealth Firewall...${NC}"
+    sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null 2>&1
+    sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on >/dev/null 2>&1
+    echo -e "   ${GREEN}${CHECK} Firewall enabled with stealth mode${NC}"
+    
+    echo -e "\n${GREEN}${BOLD}✅ Network optimization complete!${NC}\n"
+}
+
+# === STOP OPTIMIZATION ===
+stop_optimization() {
+    print_banner
+    echo -e "${BOLD}🛑 Stopping Network Optimization...${NC}\n"
+    
+    echo -e "${BLUE}[1/2] Disconnecting VPN...${NC}"
+    warp-cli disconnect >/dev/null 2>&1
+    echo -e "   ${GREEN}${CHECK} VPN disconnected${NC}"
+    
+    echo -e "${BLUE}[2/2] Resetting DNS to auto...${NC}"
+    sudo networksetup -setdnsservers Wi-Fi Empty >/dev/null 2>&1
+    sudo dscacheutil -flushcache 2>/dev/null
+    echo -e "   ${GREEN}${CHECK} DNS reset to automatic${NC}"
+    
+    echo -e "\n${GREEN}${BOLD}✅ Network optimization stopped${NC}\n"
+}
+
+# === SPEED TEST ===
+run_speed_test() {
+    print_banner
+    echo -e "${BOLD}📊 Running Speed & Quality Tests...${NC}\n"
+    
+    # VPN Stats
+    echo -e "${BLUE}🔒 VPN Tunnel Stats:${NC}"
+    warp-cli tunnel stats 2>/dev/null || echo "   VPN not connected"
+    
+    # Latency
+    echo -e "\n${BLUE}📶 Latency Test:${NC}"
+    echo -n "   Cloudflare (1.1.1.1): "
+    ping -c 3 1.1.1.1 2>/dev/null | tail -1 | awk -F'/' '{print $5 " ms"}'
+    
+    # DNS Speed
+    echo -e "\n${BLUE}⏱️ DNS Resolution Speed:${NC}"
+    echo -n "   google.com: "
+    start=$(date +%s%3N)
+    dig +short google.com @1.1.1.1 >/dev/null 2>&1
+    end=$(date +%s%3N)
+    echo "$((end-start)) ms"
+    
+    # Download Speed
+    echo -e "\n${BLUE}⬇️ Download Speed (10MB):${NC}"
+    curl -w "   Speed: %{speed_download} bytes/sec\n   Time: %{time_total}s\n" \
+         -o /dev/null -s "https://speed.cloudflare.com/__down?bytes=10000000"
+    
+    echo ""
+}
+
+# === VPN CONTROL ===
+vpn_control() {
+    case "$1" in
+        on|connect|start)
+            echo -e "${BLUE}Connecting VPN...${NC}"
+            warp-cli connect
+            sleep 3
+            warp-cli status
+            ;;
+        off|disconnect|stop)
+            echo -e "${BLUE}Disconnecting VPN...${NC}"
+            warp-cli disconnect
+            ;;
+        status)
+            warp-cli status
+            warp-cli tunnel stats 2>/dev/null
+            ;;
+        *)
+            echo "Usage: netopt vpn <on|off|status>"
+            ;;
+    esac
+}
+
+# === DNS CONTROL ===
+dns_control() {
+    case "$1" in
+        cloudflare|cf|1.1.1.1)
+            echo -e "${BLUE}Setting DNS to Cloudflare (1.1.1.1)...${NC}"
+            sudo networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1
+            sudo dscacheutil -flushcache
+            echo -e "${GREEN}${CHECK} Done${NC}"
+            ;;
+        google|8.8.8.8)
+            echo -e "${BLUE}Setting DNS to Google (8.8.8.8)...${NC}"
+            sudo networksetup -setdnsservers Wi-Fi 8.8.8.8 8.8.4.4
+            sudo dscacheutil -flushcache
+            echo -e "${GREEN}${CHECK} Done${NC}"
+            ;;
+        auto|reset|empty)
+            echo -e "${BLUE}Setting DNS to automatic...${NC}"
+            sudo networksetup -setdnsservers Wi-Fi Empty
+            sudo dscacheutil -flushcache
+            echo -e "${GREEN}${CHECK} Done${NC}"
+            ;;
+        status)
+            networksetup -getdnsservers Wi-Fi
+            ;;
+        *)
+            echo "Usage: netopt dns <cloudflare|google|auto|status>"
+            ;;
+    esac
+}
+
+# === TCP CONTROL ===
+tcp_control() {
+    case "$1" in
+        apply|optimize|on)
+            echo -e "${BLUE}Applying TCP optimizations...${NC}"
+            sudo sysctl -w net.inet.tcp.sendspace=4194304
+            sudo sysctl -w net.inet.tcp.recvspace=4194304
+            sudo sysctl -w net.inet.tcp.delayed_ack=0
+            echo -e "${GREEN}${CHECK} Done${NC}"
+            ;;
+        reset|off)
+            echo -e "${BLUE}Resetting TCP to defaults...${NC}"
+            sudo sysctl -w net.inet.tcp.sendspace=131072
+            sudo sysctl -w net.inet.tcp.recvspace=131072
+            sudo sysctl -w net.inet.tcp.delayed_ack=3
+            echo -e "${GREEN}${CHECK} Done${NC}"
+            ;;
+        status)
+            sysctl net.inet.tcp.sendspace net.inet.tcp.recvspace net.inet.tcp.delayed_ack
+            ;;
+        *)
+            echo "Usage: netopt tcp <apply|reset|status>"
+            ;;
+    esac
+}
+
+# === FIREWALL CONTROL ===
+firewall_control() {
+    case "$1" in
+        on|enable)
+            sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+            echo -e "${GREEN}${CHECK} Firewall enabled${NC}"
+            ;;
+        off|disable)
+            sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate off
+            echo -e "${YELLOW}${ARROW} Firewall disabled${NC}"
+            ;;
+        stealth)
+            sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+            sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+            echo -e "${GREEN}${CHECK} Firewall enabled with stealth mode${NC}"
+            ;;
+        status)
+            /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+            /usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode
+            ;;
+        *)
+            echo "Usage: netopt firewall <on|off|stealth|status>"
+            ;;
+    esac
+}
+
+# === RESET ALL ===
+reset_all() {
+    print_banner
+    echo -e "${BOLD}🔄 Resetting everything to defaults...${NC}\n"
+    
+    warp-cli disconnect >/dev/null 2>&1
+    sudo networksetup -setdnsservers Wi-Fi Empty >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.sendspace=131072 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.recvspace=131072 >/dev/null 2>&1
+    sudo sysctl -w net.inet.tcp.delayed_ack=3 >/dev/null 2>&1
+    sudo dscacheutil -flushcache 2>/dev/null
+    
+    echo -e "${GREEN}${CHECK} All settings reset to defaults${NC}\n"
+}
+
+# === INSTALL GLOBALLY ===
+install_globally() {
+    echo -e "${BLUE}Installing netopt globally...${NC}"
+    sudo cp "$0" /usr/local/bin/netopt
+    sudo chmod +x /usr/local/bin/netopt
+    echo -e "${GREEN}${CHECK} Installed! You can now use 'netopt' from anywhere${NC}"
+}
+
+# === MAIN ===
+case "$1" in
+    start)
+        start_optimization
+        ;;
+    stop)
+        stop_optimization
+        ;;
+    status)
+        show_status
+        ;;
+    speed|test)
+        run_speed_test
+        ;;
+    vpn)
+        vpn_control "$2"
+        ;;
+    dns)
+        dns_control "$2"
+        ;;
+    tcp)
+        tcp_control "$2"
+        ;;
+    firewall|fw)
+        firewall_control "$2"
+        ;;
+    reset)
+        reset_all
+        ;;
+    install)
+        install_globally
+        ;;
+    version|-v|--version)
+        echo "netopt version $VERSION"
+        ;;
+    help|-h|--help|"")
+        print_help
+        ;;
+    *)
+        echo -e "${RED}Unknown command: $1${NC}"
+        echo "Run 'netopt help' for usage"
+        exit 1
+        ;;
+esac
