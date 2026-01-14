@@ -1,0 +1,44 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Backup files
+*.bak
+*.backup
+
+# Environment and secrets (security)
+.env
+.env.*
+*.pem
+*.key
+secrets/
+credentials/
+
+# Test output
+test-results/
+coverage/
+
+# Build artifacts
+dist/
+build/
